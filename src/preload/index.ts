@@ -35,7 +35,10 @@ const api = {
     save: (input: SessionInput): Promise<SessionConfig> => ipcRenderer.invoke(IPC.sessionsSave, input),
     remove: (id: string): Promise<void> => ipcRenderer.invoke(IPC.sessionsRemove, id),
     duplicate: (id: string): Promise<SessionConfig | undefined> => ipcRenderer.invoke(IPC.sessionsDuplicate, id),
-    importSshConfig: (): Promise<number> => ipcRenderer.invoke(IPC.sessionsImport)
+    importSshConfig: (): Promise<number> => ipcRenderer.invoke(IPC.sessionsImport),
+    setFolder: (ids: string[], folder: string): Promise<number> => ipcRenderer.invoke(IPC.sessionsSetFolder, ids, folder),
+    moveFolder: (from: string, to: string): Promise<number> => ipcRenderer.invoke(IPC.sessionsMoveFolder, from, to),
+    arrange: (folder: string, ids: string[]): Promise<number> => ipcRenderer.invoke(IPC.sessionsArrange, folder, ids)
   },
   commands: {
     list: (): Promise<CommandLibrary> => ipcRenderer.invoke(IPC.commandsList),
