@@ -5,6 +5,8 @@ export const IPC = {
   sessionsRemove: 'sessions:remove',
   sessionsDuplicate: 'sessions:duplicate',
   sessionsImport: 'sessions:import-ssh-config',
+  sessionsImportFile: 'sessions:import-file',
+  sessionsImportApply: 'sessions:import-apply',
 
   commandsList: 'commands:list',
   commandsSave: 'commands:save',

@@ -18,7 +18,7 @@ import { TerminalArea } from './components/TerminalArea'
 import { Toasts } from './components/Toasts'
 import { TooltipLayer } from './components/TooltipLayer'
 import { UpdateBanner } from './components/UpdateBanner'
-import { activateRelative, bindIpc, closeTab, openLocal, setPanelOpen } from './store/actions'
+import { activateRelative, bindIpc, closeTab, openLocal, pickImportFile, setPanelOpen } from './store/actions'
 import { useApp } from './store/appStore'
 import { registry } from './terminal/registry'
 import { getTerminalTheme } from './terminal/themes'
@@ -135,6 +135,9 @@ export function App() {
           break
         case 'new-http':
           store.openDialog({ kind: 'session-editor', sessionKind: 'http' })
+          break
+        case 'import-royal-tsx':
+          void pickImportFile('royal-tsx')
           break
         case 'toggle-commands':
           toggleCommands()

@@ -19,10 +19,11 @@ import { useMemo, useState, type MouseEvent } from 'react'
 import { usePanelWidth } from '../hooks/usePanelWidth'
 import type { SessionConfig } from '@shared/types'
 import { BRAND_HEAD, BRAND_TAIL } from '@shared/brand'
+import { IMPORT_SOURCE_NAMES } from '@shared/sessionImport'
 import iconMark from '../assets/icon-32.png'
 import { useT } from '../lib/useT'
 import { errorMessage, monogram, sessionSubtitle } from '../lib/util'
-import { openLocal, openSession, reloadCommands, reloadSessions } from '../store/actions'
+import { openLocal, openSession, pickImportFile, reloadCommands, reloadSessions } from '../store/actions'
 import { useApp } from '../store/appStore'
 import { ContextMenu, type MenuEntry } from './ContextMenu'
 
@@ -210,6 +211,13 @@ export function Sidebar({ onCollapse }: { onCollapse: () => void }) {
         </button>
         <button className="btn sm" onClick={() => void importConfig()} title={t('importSshConfig')}>
           <Download size={14} /> <span className="btn-label">ssh config</span>
+        </button>
+        <button
+          className="btn sm"
+          onClick={() => void pickImportFile('royal-tsx')}
+          title={`${t('importFrom', { app: IMPORT_SOURCE_NAMES['royal-tsx'] })}…`}
+        >
+          <Download size={14} /> <span className="btn-label">{IMPORT_SOURCE_NAMES['royal-tsx']}</span>
         </button>
       </div>
 

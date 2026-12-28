@@ -35,6 +35,7 @@ export function buildMenu(getWindow: () => BrowserWindow | null): void {
         { label: 'New Local Terminal', accelerator: 'CmdOrCtrl+T', click: send('new-local') },
         { label: 'New SSH Session…', accelerator: 'CmdOrCtrl+N', click: send('new-session') },
         { label: 'New HTTP Environment…', accelerator: 'CmdOrCtrl+Alt+N', click: send('new-http') },
+        { label: 'Import from Royal TSX…', click: send('import-royal-tsx') },
         { label: 'Command Palette', accelerator: 'CmdOrCtrl+P', click: send('palette') },
         { type: 'separator' },
         { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: send('close-tab') }

@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS } from '@shared/defaults'
 import { gpuTotals } from '@shared/gpu'
 import { emptyRequest, type HttpRequestSpec, type HttpResponseInfo } from '@shared/httpRequest'
 import type { TestResult } from '@shared/httpTests'
+import type { ImportFileResult } from '@shared/sessionImport'
 import { emptyWorkspace, type HttpWorkspace } from '@shared/httpWorkspace'
 import type {
   AppSettings,
@@ -108,6 +109,7 @@ export type Dialog =
   | { kind: 'http-code'; tabId: string }
   | { kind: 'command-vars'; snippet: CommandSnippet; tabId: string }
   | { kind: 'settings' }
+  | { kind: 'session-import'; result: ImportFileResult }
   | { kind: 'confirm'; text: string; confirmLabel: string; danger?: boolean; onConfirm: () => void }
   | { kind: 'input'; title: string; value: string; confirmLabel: string; onSubmit: (value: string) => void }
 

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { SESSION_COLORS } from '@shared/defaults'
 import { endpointOf, normalizeBaseUrl } from '@shared/httpEnv'
+import { folderOfPath, type ImportedSession } from '@shared/sessionImport'
 import type { SessionConfig, SessionInput } from '@shared/types'
 import type { SshConfigHost } from '../ssh/sshConfig'
 import { JsonFile } from './jsonFile'
@@ -200,6 +201,39 @@ export class SessionStore {
       })
     })
     if (added.length > 0) this.persist([...sessions, ...added])
+    return added.length
+  }
+
+  /**
+   * Adds sessions read from another program's document. The caller has chosen them one by one, so
+   * nothing is left out here, duplicates included. No secret is stored: a password session asks on
+   * its first connect.
+   */
+  importSessions(items: readonly ImportedSession[]): number {
+    if (items.length === 0) return 0
+    const sessions = this.all()
+    const now = Date.now()
+    const added = items.map(
+      (item, i): StoredSession => ({
+        id: randomUUID(),
+        kind: 'ssh',
+        name: item.name,
+        folder: folderOfPath(item.path),
+        host: item.host,
+        port: item.port,
+        username: item.username,
+        auth: item.auth,
+        keyPath: item.keyPath,
+        color: SESSION_COLORS[(sessions.length + i) % SESSION_COLORS.length],
+        startupCommand: '',
+        monitoring: true,
+        sftp: true,
+        createdAt: now,
+        lastUsedAt: 0,
+        useCount: 0
+      })
+    )
+    this.persist([...sessions, ...added])
     return added.length
   }
 }
