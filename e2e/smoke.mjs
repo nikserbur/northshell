@@ -2,6 +2,7 @@
 // Optional SSH flow: set XMT_E2E_SSH_HOST, XMT_E2E_SSH_PORT, XMT_E2E_SSH_USER, XMT_E2E_SSH_KEY.
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { tmpdir } from 'node:os'
 import { createServer } from 'node:http'
@@ -614,6 +615,79 @@ if (ssh.host && ssh.key && ssh.user) {
     await page.waitForSelector('.tab.active .dot.connected', { timeout: 20000 })
   })
 }
+
+await step('import from Royal TSX: preview, duplicates, skipped types, protected document', async () => {
+  // The native file dialog cannot be driven from here, so the main process answers it with a document written here.
+  const object = (type, id, parent, name, props = {}) =>
+    `<${type}>${Object.entries({ ID: id, ParentID: parent, Name: name, ...props }).map(([k, v]) => `<${k}>${v}</${k}>`).join('')}</${type}>`
+  const ssh = (name, folder, host, port, props) => object('RoyalSSHConnection', name, folder, name, { ConnectionType: 'ssh;SSH', URI: host, Port: port, ...props })
+  const writeDocument = (name, rootProps = '') => {
+    const objects = [
+      `<RoyalDocument><ID>doc</ID><Name>Example</Name>${rootProps}</RoyalDocument>`,
+      object('RoyalFolder', 'connections', 'doc', 'Connections'),
+      object('RoyalFolder', 'production', 'connections', 'Production'),
+      object('RoyalFolder', 'web', 'production', 'Web'),
+      ssh('web-01', 'web', '192.0.2.10', 2222, { CredentialMode: 3, CredentialId: 'deploy' }),
+      ssh('db-01', 'production', 'db-01.example.com', 22, { CredentialMode: 2, CredentialUsername: 'dbadmin', CredentialPassword: randomUUID() }),
+      ssh('no-login', 'connections', 'bastion.example.org', 22),
+      object('RoyalRDSConnection', 'win-jump', 'production', 'win-jump', { URI: '198.51.100.20' }),
+      object('RoyalVNCConnection', 'lab-console', 'connections', 'lab-console', { URI: '192.0.2.40' }),
+      object('RoyalCredential', 'deploy', 'doc', 'deploy key', { UserName: 'deploy', PrivateKeyMode: 0, PrivateKeyPath: '~/.ssh/id_deploy' })
+    ]
+    writeFileSync(join(dataDir, name), `<?xml version="1.0" encoding="utf-8"?>\n<RTSZDocument>${objects.join('\n')}</RTSZDocument>`)
+  }
+  writeDocument('sample.rtsz')
+  writeDocument('protected.rtsz', `<PasswordHash>${randomUUID()}</PasswordHash>`)
+  const answerFileDialog = (name) =>
+    app.evaluate(({ dialog }, path) => {
+      dialog.e2eShowOpenDialog ??= dialog.showOpenDialog
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+    }, join(dataDir, name))
+  const openImport = () => page.click('.sidebar-footer .btn:nth-child(4)')
+
+  await answerFileDialog('sample.rtsz')
+  await openImport()
+  await page.waitForSelector('.import-tree', { timeout: 5000 })
+  const rows = await page.locator('.import-tree label.import-row').count()
+  if (rows !== 3) throw new Error(`expected 3 SSH connections in the preview, got ${rows}`)
+  const skipped = await page.locator('.import-skipped summary').innerText()
+  if (!skipped.includes('1 RDP') || !skipped.includes('1 VNC')) throw new Error(`skipped summary: ${skipped}`)
+  await page.waitForTimeout(300)
+  await shot('19-import-preview')
+  await page.click('.modal-foot .btn.primary')
+  await page.waitForSelector('.sidebar .session-row:has-text("web-01")', { timeout: 5000 })
+
+  const imported = JSON.parse(readFileSync(join(dataDir, 'sessions.json'), 'utf8')).sessions.filter((s) => s.kind === 'ssh' && s.folder.startsWith('Connections'))
+  if (imported.length !== 3) throw new Error(`expected 3 imported sessions, got ${imported.length}`)
+  const web = imported.find((s) => s.name === 'web-01')
+  if (web.folder !== 'Connections / Production / Web' || web.port !== 2222 || web.username !== 'deploy' || web.keyPath !== '~/.ssh/id_deploy') {
+    throw new Error(`web-01 was imported as ${JSON.stringify(web)}`)
+  }
+  if (imported.some((s) => 'secret' in s)) throw new Error('an imported session carries a secret')
+  if (imported.find((s) => s.name === 'db-01').auth !== 'password') throw new Error('db-01 should ask for its password')
+
+  // The same document again: everything is already saved, so nothing is ticked.
+  await openImport()
+  await page.waitForSelector('.import-tree', { timeout: 5000 })
+  const duplicates = await page.locator('.import-row.is-duplicate').count()
+  if (duplicates !== 3) throw new Error(`expected 3 duplicates, got ${duplicates}`)
+  if (!(await page.locator('.modal-foot .btn.primary').isDisabled())) throw new Error('Import is enabled with nothing ticked')
+  await page.click('.import-row.is-duplicate >> nth=0')
+  if (await page.locator('.modal-foot .btn.primary').isDisabled()) throw new Error('a duplicate cannot be ticked by hand')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.modal', { state: 'detached', timeout: 3000 })
+
+  await answerFileDialog('protected.rtsz')
+  await openImport()
+  await page.waitForSelector('.modal .callout.danger', { timeout: 5000 })
+  if ((await page.locator('.import-tree').count()) !== 0) throw new Error('a protected document was previewed')
+  await shot('20-import-protected')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.modal', { state: 'detached', timeout: 3000 })
+  await app.evaluate(({ dialog }) => {
+    dialog.showOpenDialog = dialog.e2eShowOpenDialog
+  })
+})
 
 await step('hover tooltip explains icon buttons', async () => {
   await page.hover('.titlebar-actions .icon-btn:nth-child(5)')

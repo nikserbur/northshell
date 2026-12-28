@@ -15,6 +15,7 @@ import { parseCurlCommand } from '@shared/httpRequest'
 import { extractVariables, runTests } from '@shared/httpTests'
 import { fillRequest, withDynamicValues } from '@shared/httpVars'
 import type { HttpWorkspace, SavedRequest } from '@shared/httpWorkspace'
+import type { ImportSource } from '@shared/sessionImport'
 import { commandText, placeholders } from '@shared/snippets'
 import { makeT } from '../lib/i18n'
 import { errorMessage } from '../lib/util'
@@ -131,6 +132,17 @@ export function activateRelative(delta: number): void {
 
 export async function reloadSessions(): Promise<void> {
   useApp.getState().setSessions(await api().sessions.list())
+}
+
+/** Asks for a document of another program and opens the import preview for it. */
+export async function pickImportFile(source: ImportSource): Promise<void> {
+  const store = useApp.getState()
+  try {
+    const result = await api().sessions.importFile(source)
+    if (result) store.openDialog({ kind: 'session-import', result })
+  } catch (err) {
+    store.toast({ kind: 'error', text: errorMessage(err) })
+  }
 }
 
 /** Applies a library change from main; errors (e.g. a broken commands.json) become a toast. */

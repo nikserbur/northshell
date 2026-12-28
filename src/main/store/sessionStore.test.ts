@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -74,5 +74,66 @@ describe('SessionStore — HTTP environments', () => {
     const { store, path } = setup()
     writeFileSync(path, JSON.stringify({ version: 1, sessions: [{ id: 'old', name: 'web', host: 'h', port: 22 }] }))
     expect(store.list()[0]).toMatchObject({ kind: 'ssh', baseUrl: '', headers: '', insecure: false, hasSecret: false })
+  })
+})
+
+describe('SessionStore — sessions imported from another program', () => {
+  const imported = {
+    name: 'web-01',
+    host: '192.0.2.10',
+    port: 2222,
+    username: 'deploy',
+    auth: 'key' as const,
+    keyPath: '~/.ssh/id_deploy',
+    path: ['Connections', 'Production', 'Web'],
+    needsPassword: false,
+    embeddedKey: false
+  }
+
+  it('saves them as SSH sessions with the folder path joined', () => {
+    const { store } = setup()
+    expect(store.importSessions([imported])).toBe(1)
+    expect(store.list()).toHaveLength(1)
+    expect(store.list()[0]).toMatchObject({
+      kind: 'ssh',
+      name: 'web-01',
+      folder: 'Connections / Production / Web',
+      host: '192.0.2.10',
+      port: 2222,
+      username: 'deploy',
+      auth: 'key',
+      keyPath: '~/.ssh/id_deploy',
+      monitoring: true,
+      sftp: true,
+      hasSecret: false
+    })
+  })
+
+  it('stores no secret for a password session, so the first connect asks for it', () => {
+    const { store, path } = setup()
+    store.importSessions([{ ...imported, auth: 'password', keyPath: '', needsPassword: true }])
+    const [saved] = store.list()
+    expect(saved).toMatchObject({ auth: 'password', hasSecret: false })
+    expect(store.getSecret(saved.id)).toBeUndefined()
+    expect(readFileSync(path, 'utf8')).not.toContain('secret')
+  })
+
+  it('keeps what is already saved and adds every chosen session, duplicates included', () => {
+    const { store } = setup()
+    const own = store.save({ ...base, kind: 'ssh', name: 'mine', host: '192.0.2.10', port: 2222, username: 'deploy' })
+    expect(store.importSessions([imported, { ...imported, name: 'web-02', path: [] }])).toBe(2)
+    expect(store.list().map((s) => [s.name, s.folder])).toEqual([
+      ['mine', ''],
+      ['web-01', 'Connections / Production / Web'],
+      ['web-02', '']
+    ])
+    expect(store.get(own.id)).toMatchObject({ name: 'mine' })
+    expect(new Set(store.list().map((s) => s.id)).size).toBe(3)
+  })
+
+  it('writes nothing for an empty list', () => {
+    const { store, path } = setup()
+    expect(store.importSessions([])).toBe(0)
+    expect(existsSync(path)).toBe(false)
   })
 })

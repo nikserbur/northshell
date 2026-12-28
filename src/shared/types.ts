@@ -377,6 +377,7 @@ export type MenuAction =
   | 'toggle-commands'
   | 'toggle-http'
   | 'new-http'
+  | 'import-royal-tsx'
   | 'find'
   | 'clear'
   | 'next-tab'

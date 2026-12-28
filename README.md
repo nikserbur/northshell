@@ -30,7 +30,7 @@ MobaXterm is a popular all-in-one SSH tool, but it only runs on Windows. Northsh
 - Optional MobaXterm-style output highlighting (IP addresses, URLs, `error` / `warning` / `ok` keywords) and a session info box on connect.
 
 **Sessions and authentication**
-- Saved sessions with folders, colour tags and search; one-click import from `~/.ssh/config`.
+- Saved sessions with folders, colour tags and search; one-click import from `~/.ssh/config`, and from Royal TSX documents with a preview of what comes in.
 - Quick connect with `user@host:port` or `ssh -p 2222 user@host`.
 - Password, private key (with passphrase), ssh-agent and keyboard-interactive / 2FA authentication.
 - Passwords and passphrases are encrypted with the macOS Keychain and never shown in the UI.
@@ -163,7 +163,7 @@ Screenshots were taken against a demo project; host and user names are placehold
 
 1. **Connect quickly.** On the start screen type `user@host` (or `ssh -p 2222 user@host`) and press Enter.
 2. **Save a session.** Press `⌘N`, enter the host, user and authentication method, then **Save & connect**. Sessions can be grouped into folders.
-3. **Import existing hosts.** Click **ssh config** at the bottom of the sidebar to import entries from `~/.ssh/config`.
+3. **Import existing hosts.** Click **ssh config** at the bottom of the sidebar to import entries from `~/.ssh/config`. **Royal TSX** next to it reads a Royal TSX document (`.rtsz`): tick the SSH connections to bring over; folders, ports, users and key files come with them. Passwords are never imported — such a session asks on its first connect. A document protected with a password has to be saved without protection in Royal TSX first.
 4. **Confirm the server key.** On the first connection Northshell shows the server's fingerprint. Compare it with the one from your hosting provider or from `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server.
 5. **Work with files.** Drag files from Finder onto the SFTP panel to upload, double-click a file to edit it, press `⌘S` to save. Type in the filter field and press Enter to search the whole folder tree.
 6. **Watch the server.** The status bar shows live statistics; click it or press `⇧⌘M` for the full monitor.
@@ -233,7 +233,7 @@ No. Monitoring uses standard commands (`/proc`, `ps` and `ss` on Linux; `sysctl`
 For everyday work with one API, yes: collections, variables, auth, every body type, checks, folder runs, cookies, and import of their collections. See [Limitations](#limitations) for what it doesn't do. Everything stays on your Mac, with no account.
 
 **Which authentication methods are supported?**
-Passwords, private keys (OpenSSH, with or without a passphrase), ssh-agent and keyboard-interactive prompts such as one-time codes. Hosts from `~/.ssh/config` can be imported.
+Passwords, private keys (OpenSSH, with or without a passphrase), ssh-agent and keyboard-interactive prompts such as one-time codes. Hosts from `~/.ssh/config` and SSH connections from Royal TSX documents can be imported.
 
 **Where are my passwords stored?**
 Encrypted with the macOS Keychain on your Mac. Nothing is sent anywhere else.

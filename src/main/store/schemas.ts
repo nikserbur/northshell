@@ -3,6 +3,7 @@ import { HTTP_METHODS, type HttpRequestSpec } from '@shared/httpRequest'
 import { TEST_OPS, TEST_TARGETS } from '@shared/httpTests'
 import { z } from 'zod'
 import { normalizeBaseUrl, parseHeaders } from '@shared/httpEnv'
+import { IMPORT_SOURCES, MAX_IMPORT_SESSIONS, type ImportedSession, type SkippedItem } from '@shared/sessionImport'
 import { UNSAFE_CONTROL_RE } from '@shared/snippets'
 
 const HOST_RE = /^[A-Za-z0-9._%:\-[\]]+$/
@@ -38,6 +39,28 @@ export const sessionInputSchema = z
     const bad = parseHeaders(s.headers).invalid
     if (bad.length > 0) ctx.addIssue({ code: 'custom', path: ['headers'], message: `Invalid header on line ${bad[0]}` })
   })
+
+/** A session read from another program's document: the parser's output, and what the renderer sends back to import. */
+export const importedSessionSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  host: z.string().trim().min(1).max(255).regex(HOST_RE),
+  port: z.number().int().min(1).max(65535),
+  username: z.string().trim().max(64),
+  auth: z.enum(['password', 'key', 'agent']),
+  keyPath: z.string().max(1024),
+  path: z.array(z.string().trim().min(1).max(200)).max(64),
+  needsPassword: z.boolean(),
+  embeddedKey: z.boolean()
+}) satisfies z.ZodType<ImportedSession>
+
+export const skippedItemSchema = z.object({
+  name: z.string().max(100),
+  type: z.string().min(1).max(40),
+  reason: z.enum(['unsupported', 'deleted', 'template', 'no-host', 'invalid'])
+}) satisfies z.ZodType<SkippedItem>
+
+export const importSourceSchema = z.enum(IMPORT_SOURCES)
+export const importedSessionsSchema = z.array(importedSessionSchema).max(MAX_IMPORT_SESSIONS)
 
 const commandName = z.string().trim().min(1).max(120)
 const commandText = z

@@ -3,6 +3,7 @@ import type { HttpRequestSpec, HttpResponseInfo } from '@shared/httpRequest'
 import type { ProcessSignal, SignalResult } from '@shared/signals'
 import type { CookieEntry, HttpHistoryItem, HttpWorkspace, SavedRequestInput } from '@shared/httpWorkspace'
 import { IPC } from '@shared/ipc'
+import type { ImportFileResult, ImportSource, ImportedSession } from '@shared/sessionImport'
 import type {
   AppSettings,
   CommandLibrary,
@@ -35,7 +36,10 @@ const api = {
     save: (input: SessionInput): Promise<SessionConfig> => ipcRenderer.invoke(IPC.sessionsSave, input),
     remove: (id: string): Promise<void> => ipcRenderer.invoke(IPC.sessionsRemove, id),
     duplicate: (id: string): Promise<SessionConfig | undefined> => ipcRenderer.invoke(IPC.sessionsDuplicate, id),
-    importSshConfig: (): Promise<number> => ipcRenderer.invoke(IPC.sessionsImport)
+    importSshConfig: (): Promise<number> => ipcRenderer.invoke(IPC.sessionsImport),
+    /** Asks for a document of another program and reads it. Null when the file dialog is cancelled. */
+    importFile: (source: ImportSource): Promise<ImportFileResult | null> => ipcRenderer.invoke(IPC.sessionsImportFile, source),
+    importSessions: (sessions: ImportedSession[]): Promise<number> => ipcRenderer.invoke(IPC.sessionsImportApply, sessions)
   },
   commands: {
     list: (): Promise<CommandLibrary> => ipcRenderer.invoke(IPC.commandsList),

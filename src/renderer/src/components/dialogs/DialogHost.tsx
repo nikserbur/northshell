@@ -8,6 +8,7 @@ import { CurlImportDialog } from '../http/CurlImportDialog'
 import { SaveRequestDialog } from '../http/SaveRequestDialog'
 import { CommandEditor } from './CommandEditor'
 import { CommandVarsDialog } from './CommandVarsDialog'
+import { ImportDialog } from './ImportDialog'
 import { SessionEditor } from './SessionEditor'
 import { SettingsDialog } from './SettingsDialog'
 
@@ -111,6 +112,8 @@ export function DialogHost() {
       return <CommandVarsDialog key={dialog.snippet.id} snippet={dialog.snippet} tabId={dialog.tabId} />
     case 'settings':
       return <SettingsDialog />
+    case 'session-import':
+      return <ImportDialog result={dialog.result} />
     case 'confirm':
       return <ConfirmDialog dialog={dialog} />
     case 'input':

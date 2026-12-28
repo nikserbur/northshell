@@ -1,11 +1,12 @@
 import { ArrowRight, Download, Globe, Plus, SquareTerminal } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { parseQuickConnect } from '@shared/quickConnect'
+import { IMPORT_SOURCE_NAMES } from '@shared/sessionImport'
 import type { I18nKey } from '../lib/i18n'
 import iconMark from '../assets/icon-32.png'
 import { useT } from '../lib/useT'
 import { errorMessage, monogram, relativeTime, sessionSubtitle } from '../lib/util'
-import { openLocal, openQuick, openSession, reloadSessions } from '../store/actions'
+import { openLocal, openQuick, openSession, pickImportFile, reloadSessions } from '../store/actions'
 import { useApp } from '../store/appStore'
 
 const SHORTCUTS: [I18nKey, string[]][] = [
@@ -103,6 +104,9 @@ export function Welcome() {
             </button>
             <button className="btn ghost" onClick={() => void importConfig()}>
               <Download size={14} /> {t('importSshConfig')}
+            </button>
+            <button className="btn ghost" onClick={() => void pickImportFile('royal-tsx')}>
+              <Download size={14} /> {t('importFrom', { app: IMPORT_SOURCE_NAMES['royal-tsx'] })}…
             </button>
           </div>
         </div>
