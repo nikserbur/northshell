@@ -84,10 +84,89 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+  text-align: left;
   color: inherit;
   text-transform: inherit;
   letter-spacing: inherit;
   font-weight: inherit;
+}
+
+/* An icon button in a header keeps its icon in the middle, which the rule above would push to the left. */
+.sidebar-section .icon-btn {
+  display: inline-grid;
+}
+
+/* Session folders: a folder is its header and everything in it, so the whole of it takes a drop. */
+.session-folder {
+  border-radius: var(--radius-s);
+}
+
+.session-folder .session-folder {
+  margin-left: 9px;
+  padding-left: 5px;
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  box-shadow: inset 1px 0 0 var(--line);
+}
+
+.session-folder > .sidebar-section {
+  position: relative;
+}
+
+.session-folder > .sidebar-section > button:first-child {
+  flex: 0 1 auto;
+}
+
+/* The menu button takes the place of the count while the pointer is on the header: nothing shifts. */
+.sidebar-section .folder-more {
+  position: absolute;
+  right: 4px;
+  bottom: 1px;
+  width: 20px;
+  height: 18px;
+  opacity: 0;
+}
+
+.sidebar-section:hover .folder-more,
+.sidebar-section .folder-more:focus-visible {
+  opacity: 1;
+}
+
+.sidebar-section:hover .count:has(+ .folder-more),
+.sidebar-section .count:has(+ .folder-more:focus-visible) {
+  visibility: hidden;
+}
+
+.session-folder.is-drop,
+.session-folder .session-folder.is-drop {
+  background: color-mix(in oklab, var(--accent) 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 55%, transparent);
+}
+
+.session-row.is-dragging,
+.sidebar-section.is-dragging {
+  opacity: 0.45;
+}
+
+/* Where a dragged session lands among the others: a line on the side of the row it goes to. */
+.session-row.drop-before::before,
+.session-row.drop-after::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.session-row.drop-before::before {
+  top: -1px;
+}
+
+.session-row.drop-after::before {
+  bottom: -1px;
 }
 
 .session-row {

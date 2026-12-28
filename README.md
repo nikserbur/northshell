@@ -30,7 +30,7 @@ MobaXterm is a popular all-in-one SSH tool, but it only runs on Windows. Northsh
 - Optional MobaXterm-style output highlighting (IP addresses, URLs, `error` / `warning` / `ok` keywords) and a session info box on connect.
 
 **Sessions and authentication**
-- Saved sessions with folders, colour tags and search; one-click import from `~/.ssh/config`.
+- Saved sessions in folders — nested if you like, rearranged and put in your own order by dragging, each one remembering whether it is collapsed — with colour tags and search; one-click import from `~/.ssh/config`.
 - Quick connect with `user@host:port` or `ssh -p 2222 user@host`.
 - Password, private key (with passphrase), ssh-agent and keyboard-interactive / 2FA authentication.
 - Passwords and passphrases are encrypted with the macOS Keychain and never shown in the UI.
@@ -162,7 +162,7 @@ Screenshots were taken against a demo project; host and user names are placehold
 ## Getting started
 
 1. **Connect quickly.** On the start screen type `user@host` (or `ssh -p 2222 user@host`) and press Enter.
-2. **Save a session.** Press `⌘N`, enter the host, user and authentication method, then **Save & connect**. Sessions can be grouped into folders.
+2. **Save a session.** Press `⌘N`, enter the host, user and authentication method, then **Save & connect**. Sessions can be grouped into folders: drag a session onto a folder, or right-click it and choose **Move to folder…**. A slash in a folder name makes a subfolder (`Production / Web`); right-click a folder to rename or remove it. Inside a folder, drag a session above or below another one to set your own order; **Sort by name** in the folder's menu puts it back. Collapsed folders stay collapsed after a restart.
 3. **Import existing hosts.** Click **ssh config** at the bottom of the sidebar to import entries from `~/.ssh/config`.
 4. **Confirm the server key.** On the first connection Northshell shows the server's fingerprint. Compare it with the one from your hosting provider or from `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server.
 5. **Work with files.** Drag files from Finder onto the SFTP panel to upload, double-click a file to edit it, press `⌘S` to save. Type in the filter field and press Enter to search the whole folder tree.

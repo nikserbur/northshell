@@ -101,7 +101,8 @@ export interface EditorDoc extends RemoteFile {
 }
 
 export type Dialog =
-  | { kind: 'session-editor'; session?: SessionConfig; sessionKind?: SessionConfig['kind'] }
+  | { kind: 'session-editor'; session?: SessionConfig; sessionKind?: SessionConfig['kind']; folder?: string }
+  | { kind: 'session-folder'; session: SessionConfig }
   | { kind: 'command-editor'; snippet?: CommandSnippet; sessionId?: string; draft?: { name: string; command: string } }
   | { kind: 'http-import'; tabId: string }
   | { kind: 'http-save'; tabId: string }
@@ -109,7 +110,7 @@ export type Dialog =
   | { kind: 'command-vars'; snippet: CommandSnippet; tabId: string }
   | { kind: 'settings' }
   | { kind: 'confirm'; text: string; confirmLabel: string; danger?: boolean; onConfirm: () => void }
-  | { kind: 'input'; title: string; value: string; confirmLabel: string; onSubmit: (value: string) => void }
+  | { kind: 'input'; title: string; value: string; hint?: string; confirmLabel: string; onSubmit: (value: string) => void }
 
 const HISTORY = 60
 

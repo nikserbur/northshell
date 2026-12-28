@@ -3,16 +3,29 @@ import { HTTP_METHODS, type HttpRequestSpec } from '@shared/httpRequest'
 import { TEST_OPS, TEST_TARGETS } from '@shared/httpTests'
 import { z } from 'zod'
 import { normalizeBaseUrl, parseHeaders } from '@shared/httpEnv'
+import { MAX_FOLDER_LENGTH, normalizeFolder } from '@shared/sessionFolders'
 import { UNSAFE_CONTROL_RE } from '@shared/snippets'
 
 const HOST_RE = /^[A-Za-z0-9._%:\-[\]]+$/
+
+/** A folder path as typed, kept in its one spelling. Empty: no folder. */
+export const folderSchema = z
+  .string()
+  .max(400)
+  .transform(normalizeFolder)
+  .pipe(z.string().max(MAX_FOLDER_LENGTH, 'The folder path is too long'))
+
+export const sessionIdsSchema = z.array(z.string().min(1).max(64)).min(1).max(10_000)
+
+/** The sessions of one folder in the order they are to have; empty: back to name order. */
+export const sessionOrderSchema = z.array(z.string().min(1).max(64)).max(10_000)
 
 export const sessionInputSchema = z
   .object({
     id: z.string().min(1).max(64).optional(),
     kind: z.enum(['ssh', 'http']).default('ssh'),
     name: z.string().trim().min(1).max(100),
-    folder: z.string().trim().max(100),
+    folder: folderSchema,
     host: z.string().trim().max(255),
     port: z.number().int().min(1).max(65535),
     username: z.string().trim().max(64),

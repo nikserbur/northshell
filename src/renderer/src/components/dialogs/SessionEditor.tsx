@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { SESSION_COLORS } from '@shared/defaults'
 import { endpointOf, normalizeBaseUrl, parseHeaders } from '@shared/httpEnv'
 import { parseQuickConnect } from '@shared/quickConnect'
+import { listFolders, MAX_FOLDER_LENGTH } from '@shared/sessionFolders'
 import type { AuthMethod, SessionConfig, SessionInput, SessionKind } from '@shared/types'
 import { useT } from '../../lib/useT'
 import { errorMessage } from '../../lib/util'
@@ -31,11 +32,11 @@ interface Form {
   insecure: boolean
 }
 
-function initialForm(session: SessionConfig | undefined, kind: SessionKind, defaultUser: string, colorIdx: number): Form {
+function initialForm(session: SessionConfig | undefined, kind: SessionKind, defaultUser: string, colorIdx: number, folder: string): Form {
   return {
     kind: session?.kind ?? kind,
     name: session?.name ?? '',
-    folder: session?.folder ?? '',
+    folder: session?.folder ?? folder,
     host: session?.host ?? '',
     port: String(session?.port ?? 22),
     username: session?.username ?? defaultUser,
@@ -89,16 +90,23 @@ export function Switch({ on, onChange, label, hint }: { on: boolean; onChange: (
   )
 }
 
-export function SessionEditor({ session, sessionKind = 'ssh' }: { session?: SessionConfig; sessionKind?: SessionKind }) {
+interface SessionEditorProps {
+  session?: SessionConfig
+  sessionKind?: SessionKind
+  /** The folder a new session starts out in. */
+  folder?: string
+}
+
+export function SessionEditor({ session, sessionKind = 'ssh', folder = '' }: SessionEditorProps) {
   const t = useT()
   const sessions = useApp((s) => s.sessions)
   const settings = useApp((s) => s.settings)
   const openDialog = useApp((s) => s.openDialog)
   const toast = useApp((s) => s.toast)
-  const [form, setForm] = useState<Form>(() => initialForm(session, sessionKind, settings.defaultUsername, sessions.length))
+  const [form, setForm] = useState<Form>(() => initialForm(session, sessionKind, settings.defaultUsername, sessions.length, folder))
   const [touched, setTouched] = useState(false)
   const [saving, setSaving] = useState(false)
-  const folders = useMemo(() => [...new Set(sessions.map((s) => s.folder).filter(Boolean))].sort(), [sessions])
+  const folders = useMemo(() => listFolders(sessions), [sessions])
 
   const set = <K extends keyof Form>(key: K, value: Form[K]): void => setForm((f) => ({ ...f, [key]: value }))
   const port = Number(form.port)
@@ -310,7 +318,15 @@ export function SessionEditor({ session, sessionKind = 'ssh' }: { session?: Sess
       <div className="grid-2">
         <div className="field">
           <label>{t('folder')}</label>
-          <input className="input" list="xmt-folders" value={form.folder} placeholder="prod / staging" onChange={(e) => set('folder', e.target.value)} />
+          <input
+            className="input"
+            list="xmt-folders"
+            value={form.folder}
+            placeholder="Production"
+            title={t('folderPathHint')}
+            maxLength={MAX_FOLDER_LENGTH}
+            onChange={(e) => set('folder', e.target.value)}
+          />
           <datalist id="xmt-folders">
             {folders.map((f) => (
               <option key={f} value={f} />

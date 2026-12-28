@@ -615,6 +615,162 @@ if (ssh.host && ssh.key && ssh.user) {
   })
 }
 
+await step('session folders: nested tree, remembered collapse, moves by drag and by menu', async () => {
+  const folder = (path) => page.locator(`.sidebar .session-folder[data-folder="${path}"]`)
+  const header = (path) => folder(path).locator('> .sidebar-section')
+  const row = (name) => page.locator(`.sidebar .session-row:has-text("${name}")`)
+  const folderOf = (name) => JSON.parse(readFileSync(join(dataDir, 'sessions.json'), 'utf8')).sessions.find((s) => s.name === name).folder
+  const waitForFolder = async (name, expected) => {
+    const until = Date.now() + 5000
+    while (folderOf(name) !== expected) {
+      if (Date.now() > until) throw new Error(`${name} is in "${folderOf(name)}", expected "${expected}"`)
+      await page.waitForTimeout(50)
+    }
+  }
+  const menu = (label) => page.click(`.ctx-menu button:has-text("${label}")`)
+
+  await page.evaluate(async () => {
+    const sessions = [
+      ['web-01', 'Connections/Production/Web', '192.0.2.10'],
+      ['web-02', 'Connections/Production/Web', '192.0.2.11'],
+      ['db-01', 'Connections/Production', '192.0.2.12'],
+      ['lab-box', 'Connections/Lab', '192.0.2.30'],
+      ['lab-console', 'Connections/Lab', '192.0.2.31']
+    ]
+    for (const [name, folder, host] of sessions) {
+      await window.xmt.sessions.save({
+        kind: 'ssh', name, folder, host, port: 22, username: 'deploy', auth: 'agent', keyPath: '', color: '#5eead4',
+        startupCommand: '', monitoring: true, sftp: true, baseUrl: '', headers: '', insecure: false
+      })
+    }
+  })
+  await page.reload()
+
+  // A slash in the folder makes a level; the tree starts with every folder open.
+  await folder('Connections / Production / Web').locator('.session-row:has-text("web-01")').waitFor({ timeout: 10000 })
+  const total = await header('Connections').locator('.count').innerText()
+  if (total !== '5') throw new Error(`Connections counts ${total} sessions, expected 5`)
+  await shot('21-session-folders')
+
+  // A collapsed folder stays collapsed after a reload; its neighbours stay open.
+  await header('Connections / Production').locator('button').first().click()
+  if ((await row('web-01').count()) !== 0 || (await row('db-01').count()) !== 0) throw new Error('a collapsed folder still shows its sessions')
+  await page.reload()
+  await row('lab-box').waitFor({ timeout: 10000 })
+  if ((await row('web-01').count()) !== 0) throw new Error('the collapsed folder opened again after a reload')
+  if ((await header('Connections / Production').locator('button').first().getAttribute('aria-expanded')) !== 'false') {
+    throw new Error('the collapsed folder is not marked as collapsed')
+  }
+  await header('Connections / Production').locator('button').first().click()
+  await row('web-01').waitFor({ timeout: 3000 })
+
+  // Drag a session onto another folder.
+  await row('lab-box').dragTo(header('Connections / Production / Web'))
+  await waitForFolder('lab-box', 'Connections / Production / Web')
+  await folder('Connections / Production / Web').locator('.session-row:has-text("lab-box")').waitFor({ timeout: 3000 })
+
+  // Dropping it where it already is changes nothing.
+  await row('lab-box').dragTo(header('Connections / Production / Web'))
+  await page.waitForTimeout(200)
+  if (folderOf('lab-box') !== 'Connections / Production / Web') throw new Error('a drop on the own folder moved the session')
+
+  // The menu moves a session into a new folder, typed with a slash for a subfolder.
+  await row('web-02').click({ button: 'right' })
+  await menu('Переместить в папку')
+  await page.waitForSelector('.folder-pick', { timeout: 3000 })
+  await page.fill('.modal input.input', 'Staging/EU')
+  await page.waitForSelector('.folder-pick-row.is-new', { timeout: 3000 })
+  await page.waitForTimeout(250)
+  await shot('22-move-to-folder')
+  await page.keyboard.press('Enter')
+  await waitForFolder('web-02', 'Staging / EU')
+  await folder('Staging / EU').locator('.session-row:has-text("web-02")').waitFor({ timeout: 3000 })
+
+  // Drag a folder into a folder: it comes along with what is in it.
+  await header('Staging').dragTo(header('Connections / Lab'))
+  await waitForFolder('web-02', 'Connections / Lab / Staging / EU')
+
+  // Rename it; the subfolder follows.
+  await header('Connections / Lab / Staging').click({ button: 'right' })
+  await menu('Переименовать папку')
+  await page.fill('.modal input.input', 'Connections / Lab / Stage')
+  await page.keyboard.press('Enter')
+  await waitForFolder('web-02', 'Connections / Lab / Stage / EU')
+
+  // Remove a level: the session is kept and moves one level up.
+  await header('Connections / Lab / Stage / EU').click({ button: 'right' })
+  await menu('Убрать папку')
+  await page.click('.modal-foot .btn.primary')
+  await waitForFolder('web-02', 'Connections / Lab / Stage')
+  await row('web-02').waitFor({ timeout: 3000 })
+
+  // Out of every folder: drop on the group of sessions without one.
+  await row('web-02').dragTo(header(''))
+  await waitForFolder('web-02', '')
+})
+
+await step('session folders: dragging a session above or below another one sets the order', async () => {
+  const web = 'Connections / Production / Web'
+  const folder = (path) => page.locator(`.sidebar .session-folder[data-folder="${path}"]`)
+  const row = (name) => page.locator(`.sidebar .session-row:has-text("${name}")`)
+  const shown = async () => (await folder(web).locator('> .session-row .session-name').allInnerTexts()).map((text) => text.trim())
+  const stored = (name) => JSON.parse(readFileSync(join(dataDir, 'sessions.json'), 'utf8')).sessions.find((s) => s.name === name)
+  const expectShown = async (expected) => {
+    const until = Date.now() + 5000
+    for (;;) {
+      const names = await shown()
+      if (names.join() === expected.join()) return
+      if (Date.now() > until) throw new Error(`the folder shows ${names.join(', ')}; expected ${expected.join(', ')}`)
+      await page.waitForTimeout(50)
+    }
+  }
+  // The upper half of a row is the place before it, the lower half the place after it.
+  const dropOn = async (name, target, half) => {
+    const box = await row(target).boundingBox()
+    await row(name).dragTo(row(target), { targetPosition: { x: 40, y: half === 'upper' ? 4 : box.height - 4 } })
+  }
+
+  // Name order until a session is put somewhere by hand.
+  await expectShown(['lab-box', 'web-01'])
+  if (stored('web-01').order !== undefined) throw new Error('a session has a place before it was given one')
+
+  await dropOn('web-01', 'lab-box', 'upper')
+  await expectShown(['web-01', 'lab-box'])
+
+  // A drop that leaves it where it is changes nothing.
+  await dropOn('web-01', 'lab-box', 'upper')
+  await page.waitForTimeout(200)
+  await expectShown(['web-01', 'lab-box'])
+
+  // A session from elsewhere comes into the folder of the row it is dropped on, at that place.
+  // Step by step this time: a line shows where it will land before the button is let go.
+  const from = await row('web-02').boundingBox()
+  const to = await row('web-01').boundingBox()
+  await page.mouse.move(from.x + 40, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 40, to.y + to.height - 4, { steps: 8 })
+  await page.waitForSelector('.sidebar .session-row.drop-after:has-text("web-01")', { timeout: 3000 })
+  await shot('22b-session-order')
+  await page.mouse.up()
+  await expectShown(['web-01', 'web-02', 'lab-box'])
+  if (stored('web-02').folder !== web) throw new Error(`web-02 is in "${stored('web-02').folder}" after the drop`)
+
+  // The order is saved, not only shown.
+  await page.reload()
+  await row('lab-box').waitFor({ timeout: 10000 })
+  await expectShown(['web-01', 'web-02', 'lab-box'])
+
+  // The folder's menu puts it back in name order.
+  await folder(web).locator('> .sidebar-section').click({ button: 'right' })
+  await page.click('.ctx-menu button:has-text("Упорядочить по имени")')
+  await expectShown(['lab-box', 'web-01', 'web-02'])
+  if (stored('web-01').order !== undefined) throw new Error('a session kept its place after the folder was put back in name order')
+  await folder(web).locator('> .sidebar-section').click({ button: 'right' })
+  await page.waitForSelector('.ctx-menu', { timeout: 3000 })
+  if ((await page.locator('.ctx-menu button:has-text("Упорядочить по имени")').count()) !== 0) throw new Error('name order is offered for a folder that is already in name order')
+  await page.keyboard.press('Escape')
+})
+
 await step('hover tooltip explains icon buttons', async () => {
   await page.hover('.titlebar-actions .icon-btn:nth-child(5)')
   await page.waitForSelector('.tooltip:has-text("Настройки")', { timeout: 3000 })

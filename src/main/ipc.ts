@@ -17,7 +17,16 @@ import type { SftpService } from './sftp/sftpService'
 import { parseSshConfig } from './ssh/sshConfig'
 import type { CommandStore } from './store/commandStore'
 import type { HttpStore } from './store/httpStore'
-import { httpHistoryItemSchema, httpRequestSpecSchema, httpVarsSchema, importedCollectionSchema, savedRequestInputSchema } from './store/schemas'
+import {
+  folderSchema,
+  httpHistoryItemSchema,
+  httpRequestSpecSchema,
+  httpVarsSchema,
+  importedCollectionSchema,
+  savedRequestInputSchema,
+  sessionIdsSchema,
+  sessionOrderSchema
+} from './store/schemas'
 import type { SessionStore } from './store/sessionStore'
 import type { SettingsStore } from './store/settingsStore'
 import type { TerminalService } from './terminals'
@@ -103,6 +112,9 @@ export function registerIpc(deps: IpcDeps): void {
     const text = await readFile(path, 'utf8').catch(() => '')
     return deps.sessions.importHosts(parseSshConfig(text, homedir()), deps.settings.get().defaultUsername)
   })
+  handle(IPC.sessionsSetFolder, (ids, folder) => deps.sessions.setFolder(sessionIdsSchema.parse(ids), folderSchema.parse(folder)))
+  handle(IPC.sessionsMoveFolder, (from, to) => deps.sessions.moveFolder(folderSchema.parse(from), folderSchema.parse(to)))
+  handle(IPC.sessionsArrange, (folder, ids) => deps.sessions.arrange(folderSchema.parse(folder), sessionOrderSchema.parse(ids)))
 
   handle(IPC.commandsList, () => deps.commands.library())
   handle(IPC.commandsSave, (input) => deps.commands.save(input))

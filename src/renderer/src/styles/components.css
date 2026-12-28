@@ -473,6 +473,63 @@ select.input {
   }
 }
 
+/* ───────────── Folder picker ───────────── */
+.input-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.folder-pick {
+  max-height: min(40vh, 300px);
+  margin-top: 10px;
+  padding: 4px;
+  overflow-y: auto;
+  border-radius: var(--radius-m);
+  background: var(--surface-0);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.folder-pick-row {
+  width: 100%;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--text-0);
+}
+
+.folder-pick-row svg {
+  flex: none;
+  color: var(--text-2);
+}
+
+.folder-pick-row:hover:not(:disabled),
+.folder-pick-row:focus-visible {
+  background: var(--hover);
+}
+
+.folder-pick-row:disabled {
+  color: var(--text-2);
+  cursor: default;
+}
+
+.folder-pick-row.is-new,
+.folder-pick-row.is-new svg {
+  color: var(--accent);
+}
+
+.folder-pick-note {
+  flex: none;
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
 /* ───────────── Toasts ───────────── */
 .toasts {
   position: fixed;

@@ -9,6 +9,8 @@ export interface SessionConfig {
   kind: SessionKind
   name: string
   folder: string
+  /** Its place among the sessions of its folder once it was put there by hand; without one it follows those, by name. */
+  order?: number
   host: string
   port: number
   username: string
