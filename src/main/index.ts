@@ -109,6 +109,7 @@ void app.whenReady().then(() => {
     sendStatus: (event) => send(IPC.termStatus, event),
     sendMonitor: (tabId, snapshot) => send(IPC.monitorSnapshot, { id: tabId, snapshot }),
     sendCwd: (tabId, dir) => send(IPC.termCwd, tabId, dir),
+    sendTunnels: (tabId, tunnels) => send(IPC.tunnelStatus, { tabId, tunnels }),
     onSshClosed: (tabId) => sftp?.dispose(tabId)
   })
   const cookiesDir = join(dataDir, 'http-cookies')

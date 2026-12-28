@@ -22,6 +22,7 @@ const session = (patch: Partial<SessionConfig> = {}): SessionConfig => ({
   baseUrl: 'https://api.example.com/v1',
   headers: 'Authorization: Bearer $TOKEN',
   insecure: false,
+  tunnels: [],
   hasSecret: true,
   createdAt: 0,
   lastUsedAt: 0,

@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -183,6 +184,7 @@ export function Sidebar({ onCollapse }: { onCollapse: () => void }) {
                       <span className="session-name truncate">
                         {s.name}
                         {s.kind === 'http' && <Globe size={11} className="kind-badge" aria-label="HTTP" />}
+                        {s.tunnels.length > 0 && <ArrowLeftRight size={11} className="kind-badge" aria-label={t('tunnels')} />}
                       </span>
                       <span className="session-host truncate">{sessionSubtitle(s)}</span>
                     </div>

@@ -3,6 +3,7 @@ import type { HttpRequestSpec, HttpResponseInfo } from '@shared/httpRequest'
 import type { ProcessSignal, SignalResult } from '@shared/signals'
 import type { CookieEntry, HttpHistoryItem, HttpWorkspace, SavedRequestInput } from '@shared/httpWorkspace'
 import { IPC } from '@shared/ipc'
+import type { TunnelEvent } from '@shared/tunnels'
 import type {
   AppSettings,
   CommandLibrary,
@@ -59,6 +60,11 @@ const api = {
     onData: (cb: (tabId: string, data: Uint8Array) => void): (() => void) => listen(IPC.termData, cb),
     onStatus: (cb: (event: TabStatusEvent) => void): (() => void) => listen(IPC.termStatus, cb),
     onCwd: (cb: (tabId: string, dir: string) => void): (() => void) => listen(IPC.termCwd, cb)
+  },
+  tunnels: {
+    /** Starts or stops a tunnel of an open tab; the saved connection keeps its setting. */
+    set: (tabId: string, tunnelId: string, on: boolean): Promise<void> => ipcRenderer.invoke(IPC.tunnelSet, tabId, tunnelId, on),
+    onStatus: (cb: (event: TunnelEvent) => void): (() => void) => listen(IPC.tunnelStatus, cb)
   },
   sftp: {
     home: (tabId: string): Promise<string> => ipcRenderer.invoke(IPC.sftpHome, tabId),

@@ -646,6 +646,38 @@ await step('settings dialog and light theme', async () => {
   await shot('11-light-theme')
 })
 
+await step('SSH session with a tunnel: a refused port is fixed in one click, a pasted address is split', async () => {
+  await page.click('.sidebar-top .icon-btn:nth-child(2)')
+  await page.waitForSelector('.modal')
+  await page.fill('.modal input.input.mono >> nth=0', 'tunnel-host.example')
+  await page.fill('.modal .grid-2 input >> nth=1', 'Tunnel test')
+  await page.click('.tunnels-head .btn')
+  const card = page.locator('.tunnel-card').first()
+  await card.locator('input').nth(0).fill('80')
+  await card.locator('input').nth(1).fill('http://db.internal:5432/admin')
+  await card.locator('input').nth(2).focus()
+  await card.locator('.tunnel-note.is-error .tunnel-fix').click()
+  // A second tunnel on the same port must not be saved.
+  await page.click('.tunnels-head .btn')
+  const second = page.locator('.tunnel-card').nth(1)
+  await second.locator('.segmented button').nth(2).click()
+  await second.locator('input').nth(0).fill('8080')
+  await page.click('.modal-foot .btn:not(.primary):not(.ghost)')
+  await second.locator('.tunnel-note.is-error').waitFor({ timeout: 3000 })
+  await second.locator('input').nth(0).fill('1080')
+  await page.click('.tunnels-head .btn') // left empty: dropped on save
+  await shot('12-tunnels')
+  await page.click('.modal-foot .btn:not(.primary):not(.ghost)')
+  await page.waitForSelector('.modal', { state: 'detached', timeout: 3000 })
+  const saved = JSON.parse(readFileSync(join(dataDir, 'sessions.json'), 'utf8')).sessions.find((x) => x.name === 'Tunnel test')
+  const got = JSON.stringify(saved?.tunnels.map(({ id, ...rest }) => rest))
+  const want = JSON.stringify([
+    { type: 'local', listenPort: 8080, targetHost: 'db.internal', targetPort: 5432, enabled: true },
+    { type: 'dynamic', listenPort: 1080, targetHost: '', targetPort: 0, enabled: true }
+  ])
+  if (got !== want) throw new Error(`saved tunnels: ${got}`)
+})
+
 await app.close()
 api.close()
 console.log(failures === 0 ? '\nAll E2E steps passed' : `\n${failures} step(s) failed`)

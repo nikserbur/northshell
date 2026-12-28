@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { SESSION_COLORS } from '@shared/defaults'
 import { endpointOf, normalizeBaseUrl } from '@shared/httpEnv'
+import { findTunnelProblem, type TunnelConfig } from '@shared/tunnels'
 import type { SessionConfig, SessionInput } from '@shared/types'
 import type { SshConfigHost } from '../ssh/sshConfig'
 import { JsonFile } from './jsonFile'
-import { sessionInputSchema } from './schemas'
+import { sessionInputSchema, tunnelSchema } from './schemas'
 
 export interface SecretCipher {
   isAvailable(): boolean
@@ -12,22 +13,38 @@ export interface SecretCipher {
   decrypt(cipher: string): string
 }
 
-type StoredSession = Omit<SessionConfig, 'hasSecret' | 'kind' | 'baseUrl' | 'headers' | 'insecure'> &
-  Partial<Pick<SessionConfig, 'kind' | 'baseUrl' | 'headers' | 'insecure'>> & { secret?: string }
+type StoredSession = Omit<SessionConfig, 'hasSecret' | 'kind' | 'baseUrl' | 'headers' | 'insecure' | 'tunnels'> &
+  Partial<Pick<SessionConfig, 'kind' | 'baseUrl' | 'headers' | 'insecure' | 'tunnels'>> & { secret?: string }
 
 interface SessionsFile {
   version: 1
   sessions: StoredSession[]
 }
 
+/**
+ * Tunnels as read from the file, which people may edit by hand: an entry that makes no sense is left out,
+ * and so is one that would clash with an earlier one, rather than failing the whole connection.
+ */
+function storedTunnels(raw: unknown): TunnelConfig[] {
+  if (!Array.isArray(raw)) return []
+  const kept: TunnelConfig[] = []
+  for (const item of raw) {
+    const parsed = tunnelSchema.safeParse(item)
+    if (parsed.success && !findTunnelProblem([...kept, parsed.data])) kept.push(parsed.data)
+  }
+  return kept
+}
+
 /** Sessions saved before HTTP environments existed have no kind and are SSH. */
 function toPublic({ secret, ...rest }: StoredSession): SessionConfig {
+  const kind = rest.kind ?? 'ssh'
   return {
     ...rest,
-    kind: rest.kind ?? 'ssh',
+    kind,
     baseUrl: rest.baseUrl ?? '',
     headers: rest.headers ?? '',
     insecure: rest.insecure ?? false,
+    tunnels: kind === 'ssh' ? storedTunnels(rest.tunnels) : [],
     hasSecret: Boolean(secret)
   }
 }
@@ -35,7 +52,7 @@ function toPublic({ secret, ...rest }: StoredSession): SessionConfig {
 /** HTTP environments take host and port from the base URL; SSH-only options are switched off. */
 function connectionFields(input: SessionInput): Pick<
   StoredSession,
-  'kind' | 'host' | 'port' | 'username' | 'auth' | 'keyPath' | 'monitoring' | 'sftp' | 'baseUrl' | 'headers' | 'insecure'
+  'kind' | 'host' | 'port' | 'username' | 'auth' | 'keyPath' | 'monitoring' | 'sftp' | 'baseUrl' | 'headers' | 'insecure' | 'tunnels'
 > {
   if (input.kind === 'http') {
     const baseUrl = normalizeBaseUrl(input.baseUrl) ?? input.baseUrl
@@ -51,7 +68,8 @@ function connectionFields(input: SessionInput): Pick<
       sftp: false,
       baseUrl,
       headers: input.headers,
-      insecure: input.insecure
+      insecure: input.insecure,
+      tunnels: []
     }
   }
   return {
@@ -65,7 +83,8 @@ function connectionFields(input: SessionInput): Pick<
     sftp: input.sftp,
     baseUrl: '',
     headers: '',
-    insecure: false
+    insecure: false,
+    tunnels: input.tunnels
   }
 }
 
@@ -157,6 +176,7 @@ export class SessionStore {
       ...src,
       id: randomUUID(),
       name: `${src.name} copy`,
+      ...(src.tunnels ? { tunnels: storedTunnels(src.tunnels).map((t) => ({ ...t, id: randomUUID() })) } : {}),
       createdAt: Date.now(),
       lastUsedAt: 0,
       useCount: 0
@@ -194,6 +214,7 @@ export class SessionStore {
         startupCommand: '',
         monitoring: true,
         sftp: true,
+        tunnels: storedTunnels(h.tunnels.map((t) => ({ ...t, id: randomUUID(), enabled: true }))),
         createdAt: now,
         lastUsedAt: 0,
         useCount: 0

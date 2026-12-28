@@ -36,6 +36,14 @@ MobaXterm is a popular all-in-one SSH tool, but it only runs on Windows. Northsh
 - Passwords and passphrases are encrypted with the macOS Keychain and never shown in the UI.
 - Host keys are checked on every connection (SHA-256 fingerprints, warning if a key changes).
 
+**SSH tunnels (port forwarding)**
+- Add tunnels to a saved connection and they open together with it: **Local** (a port on this Mac leads to an address the server can reach, `ssh -L`), **Remote** (a port on the server leads to this Mac, `ssh -R`) and **SOCKS proxy** (`ssh -D`).
+- Three fields with their names above them: port, destination host, destination port. A sentence under them says in plain words what the tunnel does, e.g. “Open `localhost:5433` on this Mac and you reach `localhost:5432` as the server sees it.”
+- Mistakes are caught while you type: ports macOS would refuse (below 1024, with a one-click replacement), two tunnels on one port, a URL pasted where a host belongs (the port moves to its own field). Pasting `8080:localhost:80` or `-L 8080:db:5432` fills the whole row.
+- The status bar shows how many tunnels are open. Click it for the list: copy an address, switch a tunnel off and on, retry one that failed. It says why a tunnel did not open (the port is in use on this Mac, the server refused) and when the last connection did not reach its destination.
+- Changes saved while you are connected apply at once, without reconnecting. `LocalForward`, `RemoteForward` and `DynamicForward` come along when you import `~/.ssh/config`.
+- Tunnels listen on `localhost` only, so nobody else on your network can use them.
+
 **Command library**
 - Save frequent commands once and run them with a double-click from the side panel (`⇧⌘L`) or from the command palette (`⌘P`).
 - Commands are **shared** (every connection) or **private** to one connection; *Run* presses Enter, *Insert* only types the command.
@@ -167,9 +175,10 @@ Screenshots were taken against a demo project; host and user names are placehold
 4. **Confirm the server key.** On the first connection Northshell shows the server's fingerprint. Compare it with the one from your hosting provider or from `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server.
 5. **Work with files.** Drag files from Finder onto the SFTP panel to upload, double-click a file to edit it, press `⌘S` to save. Type in the filter field and press Enter to search the whole folder tree.
 6. **Watch the server.** The status bar shows live statistics; click it or press `⇧⌘M` for the full monitor.
-7. **Save frequent commands.** Press `⇧⌘L` to open the command library, click **+**, and choose whether the command is shared or belongs to one connection. Double-click a command to run it.
-8. **Work with an HTTP API.** Click **HTTP** at the bottom of the sidebar (or `⌥⌘N`), enter a base URL, an optional token and headers, then **Save & open**. Type a path, press `⌘↩`, and `⌘S` saves the request to a collection. Have a Postman or Insomnia collection? Import it with the button above the list. In the terminal `curl $BASE_URL/health` works too, with the headers added for you.
-9. **Change the look.** Open **Settings → Appearance** (`⌘,`) to choose a theme and terminal colours.
+7. **Reach a port behind the server.** In the session editor click **Add tunnel**, enter a port on your Mac and the host and port to reach (for a database on the server itself: `localhost` and `5432`), then save. The tunnel opens with the connection; the status bar shows its state.
+8. **Save frequent commands.** Press `⇧⌘L` to open the command library, click **+**, and choose whether the command is shared or belongs to one connection. Double-click a command to run it.
+9. **Work with an HTTP API.** Click **HTTP** at the bottom of the sidebar (or `⌥⌘N`), enter a base URL, an optional token and headers, then **Save & open**. Type a path, press `⌘↩`, and `⌘S` saves the request to a collection. Have a Postman or Insomnia collection? Import it with the button above the list. In the terminal `curl $BASE_URL/health` works too, with the headers added for you.
+10. **Change the look.** Open **Settings → Appearance** (`⌘,`) to choose a theme and terminal colours.
 
 ## Keyboard shortcuts
 
@@ -197,6 +206,7 @@ Screenshots were taken against a demo project; host and user names are placehold
 - The interface runs sandboxed with context isolation and a strict Content Security Policy; every request to the main process is validated.
 - Remote commands for monitoring and search are fixed scripts with quoted arguments; a server-side search stops on its own after 13 seconds.
 - SFTP downloads never overwrite existing files and reject unsafe names; deleting a symlink never touches its target.
+- SSH tunnels listen on the loopback address only (`127.0.0.1` and `::1`), on this Mac and on the server, and close with the connection.
 - HTTP environments write their curl headers to a private temporary folder (owner-only permissions) that is deleted when the tab closes.
 - The environment's token never reaches the interface or curl's command line, and the request log masks credentials. Collections, variables and cookies are stored owner-only but **not encrypted**, so keep secrets in `$TOKEN`; a token typed into a form is saved as typed.
 - A collection file or a pasted curl command cannot choose a local file to send: the file has to be picked by hand.
@@ -247,7 +257,7 @@ The app is not notarized by Apple. See [First launch](#first-launch) for the one
 ## Limitations
 
 - Apple Silicon build only; not signed or notarized by Apple.
-- No X11 forwarding, RDP, VNC, serial connections, port forwarding or jump hosts yet.
+- No X11 forwarding, RDP, VNC, serial connections or jump hosts yet. Tunnels belong to saved connections (not to quick connect), listen on localhost only, and the SOCKS proxy speaks SOCKS5.
 - Server monitoring supports Linux and macOS hosts; on BusyBox-only systems some values may be missing.
 - The HTTP client has checks and value capture instead of JavaScript scripts, and has no OAuth 2 sign-in flows, WebSocket or gRPC requests, mock servers or cloud sync.
 
