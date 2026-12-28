@@ -77,7 +77,12 @@ export function registerIpc(deps: IpcDeps): void {
   }
 
   handle(IPC.sessionsList, () => deps.sessions.list())
-  handle(IPC.sessionsSave, (input) => deps.sessions.save(input))
+  handle(IPC.sessionsSave, (input) => {
+    const saved = deps.sessions.save(input)
+    // Tunnels added, changed or removed reach the tabs that are connected right now.
+    deps.terminals.syncTunnels(saved.id)
+    return saved
+  })
   handle(IPC.sessionsRemove, (sid) => {
     const sessionId = id.parse(sid)
     // Before the session goes: entries linked only by connection name still resolve to it.
@@ -156,6 +161,8 @@ export function registerIpc(deps: IpcDeps): void {
     deps.http.dispose(t)
     deps.terminals.close(t)
   })
+
+  handle(IPC.tunnelSet, (tabId, tunnelId, on) => deps.terminals.setTunnel(id.parse(tabId), id.parse(tunnelId), on === true))
 
   handle(IPC.httpSend, (tabId, spec) => deps.http.send(id.parse(tabId), httpRequestSpecSchema.parse(spec)))
   handle(IPC.httpCancel, (tabId) => deps.http.cancel(id.parse(tabId)))

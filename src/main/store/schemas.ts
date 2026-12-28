@@ -4,8 +4,20 @@ import { TEST_OPS, TEST_TARGETS } from '@shared/httpTests'
 import { z } from 'zod'
 import { normalizeBaseUrl, parseHeaders } from '@shared/httpEnv'
 import { UNSAFE_CONTROL_RE } from '@shared/snippets'
+import { findTunnelProblem, MAX_TUNNELS, normalizeTunnel, TUNNEL_TYPES } from '@shared/tunnels'
 
 const HOST_RE = /^[A-Za-z0-9._%:\-[\]]+$/
+
+export const tunnelSchema = z
+  .object({
+    id: z.string().min(1).max(64),
+    type: z.enum(TUNNEL_TYPES),
+    listenPort: z.number().int().min(1).max(65535),
+    targetHost: z.string().trim().max(255).default(''),
+    targetPort: z.number().int().min(0).max(65535).default(0),
+    enabled: z.boolean().default(true)
+  })
+  .transform(normalizeTunnel)
 
 export const sessionInputSchema = z
   .object({
@@ -25,12 +37,15 @@ export const sessionInputSchema = z
     baseUrl: z.string().trim().max(2048).default(''),
     headers: z.string().max(8192).default(''),
     insecure: z.boolean().default(false),
+    tunnels: z.array(tunnelSchema).max(MAX_TUNNELS).default([]),
     secret: z.string().max(4096).optional(),
     clearSecret: z.boolean().optional()
   })
   .superRefine((s, ctx) => {
     if (s.kind === 'ssh') {
       if (!s.host || !HOST_RE.test(s.host)) ctx.addIssue({ code: 'custom', path: ['host'], message: 'Invalid host' })
+      const problem = findTunnelProblem(s.tunnels)
+      if (problem) ctx.addIssue({ code: 'custom', path: ['tunnels'], message: problem })
       return
     }
     if (!normalizeBaseUrl(s.baseUrl)) ctx.addIssue({ code: 'custom', path: ['baseUrl'], message: 'Base URL must be http(s)://host' })

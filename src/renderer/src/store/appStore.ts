@@ -4,6 +4,7 @@ import { gpuTotals } from '@shared/gpu'
 import { emptyRequest, type HttpRequestSpec, type HttpResponseInfo } from '@shared/httpRequest'
 import type { TestResult } from '@shared/httpTests'
 import { emptyWorkspace, type HttpWorkspace } from '@shared/httpWorkspace'
+import type { TunnelStatus } from '@shared/tunnels'
 import type {
   AppSettings,
   CommandLibrary,
@@ -101,7 +102,7 @@ export interface EditorDoc extends RemoteFile {
 }
 
 export type Dialog =
-  | { kind: 'session-editor'; session?: SessionConfig; sessionKind?: SessionConfig['kind'] }
+  | { kind: 'session-editor'; session?: SessionConfig; sessionKind?: SessionConfig['kind']; focus?: 'tunnels' }
   | { kind: 'command-editor'; snippet?: CommandSnippet; sessionId?: string; draft?: { name: string; command: string } }
   | { kind: 'http-import'; tabId: string }
   | { kind: 'http-save'; tabId: string }
@@ -131,6 +132,8 @@ interface AppState {
   sftpPaths: Record<string, string>
   /** Last known working directory of each SSH tab's shell. */
   terminalCwds: Record<string, string>
+  /** Port forwardings of each connected SSH tab, as the main process reports them. */
+  tunnels: Record<string, TunnelStatus[]>
   dialog: Dialog | null
   editor: EditorDoc | null
   sftpRevision: number
@@ -166,6 +169,7 @@ interface AppState {
   popPrompt(id: string): void
   setSftpPath(tabId: string, path: string): void
   setTerminalCwd(tabId: string, dir: string): void
+  setTunnels(tabId: string, tunnels: TunnelStatus[]): void
   openDialog(dialog: Dialog | null): void
   setEditor(doc: EditorDoc | null): void
   bumpSftp(): void
@@ -195,6 +199,7 @@ export const useApp = create<AppState>((set) => ({
   prompts: [],
   sftpPaths: {},
   terminalCwds: {},
+  tunnels: {},
   dialog: null,
   editor: null,
   sftpRevision: 0,
@@ -225,6 +230,7 @@ export const useApp = create<AppState>((set) => ({
       const { [id]: _p, ...sftpPaths } = s.sftpPaths
       const { [id]: _h, ...httpPanels } = s.httpPanels
       const { [id]: _c, ...terminalCwds } = s.terminalCwds
+      const { [id]: _t, ...tunnels } = s.tunnels
       const { [id]: _u, ...monitorUsers } = s.monitorUsers
       const { [id]: _o, ...diskOwners } = s.diskOwners
       return {
@@ -236,6 +242,7 @@ export const useApp = create<AppState>((set) => ({
         sftpPaths,
         httpPanels,
         terminalCwds,
+        tunnels,
         transfers: s.transfers.filter((t) => t.tabId !== id || t.state === 'running')
       }
     }),
@@ -280,6 +287,12 @@ export const useApp = create<AppState>((set) => ({
   setSftpPath: (tabId, path) => set((s) => ({ sftpPaths: { ...s.sftpPaths, [tabId]: path } })),
   setTerminalCwd: (tabId, dir) =>
     set((s) => (s.tabs.some((t) => t.id === tabId) ? { terminalCwds: { ...s.terminalCwds, [tabId]: dir } } : s)),
+  setTunnels: (tabId, list) =>
+    set((s) => {
+      if (!s.tabs.some((t) => t.id === tabId)) return s
+      const { [tabId]: _old, ...rest } = s.tunnels
+      return { tunnels: list.length > 0 ? { ...rest, [tabId]: list } : rest }
+    }),
   openDialog: (dialog) => set({ dialog }),
   setEditor: (editor) => set({ editor }),
   bumpSftp: () => set((s) => ({ sftpRevision: s.sftpRevision + 1 })),

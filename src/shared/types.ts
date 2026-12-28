@@ -1,3 +1,5 @@
+import type { TunnelConfig } from './tunnels'
+
 export type AuthMethod = 'password' | 'key' | 'agent'
 
 /** `ssh` — a real SSH connection; `http` — a local shell prepared for curl requests to one server. */
@@ -24,6 +26,8 @@ export interface SessionConfig {
   headers: string
   /** HTTP environments: skip TLS certificate checks (curl --insecure). */
   insecure: boolean
+  /** SSH connections: port forwardings opened together with the connection. */
+  tunnels: TunnelConfig[]
   hasSecret: boolean
   createdAt: number
   lastUsedAt: number
@@ -47,6 +51,7 @@ export interface SessionInput {
   baseUrl: string
   headers: string
   insecure: boolean
+  tunnels: TunnelConfig[]
   /** New password / key passphrase / HTTP token. Undefined or empty = keep the stored one. */
   secret?: string
   clearSecret?: boolean

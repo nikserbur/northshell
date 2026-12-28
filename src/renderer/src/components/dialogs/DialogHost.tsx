@@ -95,6 +95,7 @@ export function DialogHost() {
           key={dialog.session?.id ?? `new-${dialog.sessionKind ?? 'ssh'}`}
           session={dialog.session}
           sessionKind={dialog.sessionKind}
+          focus={dialog.focus}
         />
       )
     case 'command-editor':

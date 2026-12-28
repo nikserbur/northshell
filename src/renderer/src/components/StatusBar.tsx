@@ -8,6 +8,7 @@ import { useT } from '../lib/useT'
 import { levelClass } from '../lib/util'
 import { monitorKeyFor } from '../store/actions'
 import { useApp } from '../store/appStore'
+import { TunnelsChip } from './TunnelsChip'
 
 const DISK_CRIT = 90
 
@@ -57,9 +58,10 @@ export function StatusBar() {
   const monitorEnabled = globalMonitoring && sessionMonitoring
   const history = monitors[monitorKeyFor(tab)]
   const snap = history?.latest
+  const tunnels = useApp((s) => (activeId ? s.tunnels[activeId] : undefined))
   const isLocal = !tab || tab.kind !== 'ssh'
 
-  useFitPriority(rowRef, [snap, tab?.status, tab?.id, monitorEnabled])
+  useFitPriority(rowRef, [snap, tab?.status, tab?.id, monitorEnabled, tunnels])
 
   const toggle = (): void => setMonitorOpen(!monitorOpen)
   const statusText =
@@ -86,6 +88,8 @@ export function StatusBar() {
           {isLocal ? <Laptop size={13} /> : <span className={`dot ${tab?.status ?? 'closed'}`} />}
           <span className="sb-host truncate">{hostLabel}</span>
         </div>
+
+        {tab && tunnels && tunnels.length > 0 && <TunnelsChip tab={tab} tunnels={tunnels} />}
 
         {statusText && !isLocal && tab?.status !== 'connected' ? (
           <div className="sb-seg muted" data-priority="1">

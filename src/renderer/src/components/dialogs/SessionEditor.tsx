@@ -1,5 +1,5 @@
 import { FolderOpen, Globe, KeyRound, Lock, Server, ShieldCheck } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { SESSION_COLORS } from '@shared/defaults'
 import { endpointOf, normalizeBaseUrl, parseHeaders } from '@shared/httpEnv'
 import { parseQuickConnect } from '@shared/quickConnect'
@@ -10,6 +10,7 @@ import { openSession, reloadSessions } from '../../store/actions'
 import { useApp } from '../../store/appStore'
 import { Modal } from '../Modal'
 import { HttpSessionFields } from './HttpSessionFields'
+import { checkTunnelRows, tunnelRows, TunnelsField, type TunnelRow } from './TunnelsField'
 
 interface Form {
   kind: SessionKind
@@ -29,6 +30,7 @@ interface Form {
   baseUrl: string
   headers: string
   insecure: boolean
+  tunnels: TunnelRow[]
 }
 
 function initialForm(session: SessionConfig | undefined, kind: SessionKind, defaultUser: string, colorIdx: number): Form {
@@ -49,7 +51,8 @@ function initialForm(session: SessionConfig | undefined, kind: SessionKind, defa
     sftp: session?.sftp ?? true,
     baseUrl: session?.baseUrl ?? '',
     headers: session?.headers ?? '',
-    insecure: session?.insecure ?? false
+    insecure: session?.insecure ?? false,
+    tunnels: tunnelRows(session?.tunnels ?? [])
   }
 }
 
@@ -72,6 +75,7 @@ function httpInput(form: Form, id: string | undefined): SessionInput {
     baseUrl,
     headers: form.headers,
     insecure: form.insecure,
+    tunnels: [],
     secret: form.secret || undefined,
     clearSecret: form.clearSecret
   }
@@ -89,7 +93,14 @@ export function Switch({ on, onChange, label, hint }: { on: boolean; onChange: (
   )
 }
 
-export function SessionEditor({ session, sessionKind = 'ssh' }: { session?: SessionConfig; sessionKind?: SessionKind }) {
+interface SessionEditorProps {
+  session?: SessionConfig
+  sessionKind?: SessionKind
+  /** Opened to change this part: it is scrolled into view. */
+  focus?: 'tunnels'
+}
+
+export function SessionEditor({ session, sessionKind = 'ssh', focus }: SessionEditorProps) {
   const t = useT()
   const sessions = useApp((s) => s.sessions)
   const settings = useApp((s) => s.settings)
@@ -98,6 +109,7 @@ export function SessionEditor({ session, sessionKind = 'ssh' }: { session?: Sess
   const [form, setForm] = useState<Form>(() => initialForm(session, sessionKind, settings.defaultUsername, sessions.length))
   const [touched, setTouched] = useState(false)
   const [saving, setSaving] = useState(false)
+  const tunnelsRef = useRef<HTMLDivElement>(null)
   const folders = useMemo(() => [...new Set(sessions.map((s) => s.folder).filter(Boolean))].sort(), [sessions])
 
   const set = <K extends keyof Form>(key: K, value: Form[K]): void => setForm((f) => ({ ...f, [key]: value }))
@@ -110,8 +122,14 @@ export function SessionEditor({ session, sessionKind = 'ssh' }: { session?: Sess
     baseUrl: normalizeBaseUrl(form.baseUrl) ? null : t('invalidUrl'),
     headers: badHeader ? t('invalidHeaderLine', { n: badHeader }) : null
   }
-  const valid = isHttp ? !errors.baseUrl && !errors.headers : !errors.host && !errors.port
+  const tunnelCheck = checkTunnelRows(form.tunnels)
+  const connectionValid = isHttp ? !errors.baseUrl && !errors.headers : !errors.host && !errors.port
+  const valid = connectionValid && (isHttp || tunnelCheck.valid)
   const close = (): void => openDialog(null)
+
+  useEffect(() => {
+    if (focus === 'tunnels') tunnelsRef.current?.scrollIntoView({ block: 'start' })
+  }, [focus])
 
   const expandHost = (): void => {
     if (!/[@:\s]/.test(form.host)) return
@@ -121,7 +139,11 @@ export function SessionEditor({ session, sessionKind = 'ssh' }: { session?: Sess
 
   const save = async (connect: boolean): Promise<void> => {
     setTouched(true)
-    if (!valid) return
+    if (!valid) {
+      // The tunnels are at the end of a long form: bring the problem to the user.
+      if (connectionValid) tunnelsRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      return
+    }
     setSaving(true)
     const input: SessionInput = isHttp ? httpInput(form, session?.id) : {
       id: session?.id,
@@ -140,6 +162,7 @@ export function SessionEditor({ session, sessionKind = 'ssh' }: { session?: Sess
       baseUrl: '',
       headers: '',
       insecure: false,
+      tunnels: tunnelCheck.configs,
       secret: form.auth === 'agent' ? undefined : form.secret || undefined,
       clearSecret: form.clearSecret || form.auth === 'agent' || (Boolean(session) && session?.auth !== form.auth && !form.secret)
     }
@@ -351,6 +374,16 @@ export function SessionEditor({ session, sessionKind = 'ssh' }: { session?: Sess
           <Switch on={form.monitoring} onChange={(v) => set('monitoring', v)} label={t('enableMonitoring')} />
           <Switch on={form.sftp} onChange={(v) => set('sftp', v)} label={t('enableSftp')} />
         </div>
+      )}
+
+      {!isHttp && (
+        <TunnelsField
+          rows={form.tunnels}
+          onChange={(rows) => set('tunnels', rows)}
+          showRequired={touched}
+          username={form.username}
+          sectionRef={tunnelsRef}
+        />
       )}
     </Modal>
   )

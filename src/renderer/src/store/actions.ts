@@ -16,7 +16,9 @@ import { extractVariables, runTests } from '@shared/httpTests'
 import { fillRequest, withDynamicValues } from '@shared/httpVars'
 import type { HttpWorkspace, SavedRequest } from '@shared/httpWorkspace'
 import { commandText, placeholders } from '@shared/snippets'
+import type { TunnelEvent } from '@shared/tunnels'
 import { makeT } from '../lib/i18n'
+import { tunnelErrorText, tunnelLabel } from '../lib/tunnelText'
 import { errorMessage } from '../lib/util'
 import { registry } from '../terminal/registry'
 import { EMPTY_HTTP_PANEL, useApp, type HttpRunResult, type Tab } from './appStore'
@@ -324,6 +326,20 @@ function notifyDownloadsFinished(tabId: string, localPath: string): void {
   })
 }
 
+/** Stores what the tunnels of a tab are doing; one that just failed to start says so in a toast, whichever tab is in front. */
+function applyTunnelEvent({ tabId, tunnels }: TunnelEvent): void {
+  const store = useApp.getState()
+  const before = store.tunnels[tabId] ?? []
+  store.setTunnels(tabId, tunnels)
+  const t = makeT(store.settings.language)
+  for (const tunnel of tunnels) {
+    if (tunnel.state !== 'error' || !tunnel.error) continue
+    const was = before.find((b) => b.config.id === tunnel.config.id)
+    if (was?.state === 'error' && was.error?.message === tunnel.error.message) continue
+    store.toast({ kind: 'error', text: `${tunnelLabel(t, tunnel.config)} — ${tunnelErrorText(t, tunnel.config, tunnel.error)}` })
+  }
+}
+
 let appVersion = ''
 
 function printBanner(tab: Tab, ev: TabStatusEvent): void {
@@ -388,6 +404,7 @@ export function bindIpc(): () => void {
       store.updateTab(ev.tabId, patch)
     }),
     api().term.onCwd((tabId, dir) => useApp.getState().setTerminalCwd(tabId, dir)),
+    api().tunnels.onStatus(applyTunnelEvent),
     api().commands.onChanged((library) => useApp.getState().setLibrary(library)),
     api().monitor.onSnapshot(({ id, snapshot }) => useApp.getState().pushMonitor(id, snapshot)),
     api().update.onStatus((status) => useApp.getState().setUpdate(status)),

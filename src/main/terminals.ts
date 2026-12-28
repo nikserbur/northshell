@@ -4,6 +4,7 @@ import type { Client, ClientChannel } from 'ssh2'
 import { APP_NAME } from '@shared/brand'
 import type { AppSettings, MonitorSnapshot, OpenTarget, SessionConfig, TabStatusEvent } from '@shared/types'
 import { parseHeaders } from '@shared/httpEnv'
+import type { TunnelConfig, TunnelStatus } from '@shared/tunnels'
 import { DataBatcher } from './dataBatcher'
 import type { HttpEnvironment } from './http/httpRunner'
 import { prepareHttpShell } from './http/httpShell'
@@ -11,6 +12,7 @@ import { RemoteMonitor } from './monitor/remoteMonitor'
 import type { PromptBroker } from './prompts'
 import { ConnectCancelled, connectSsh } from './ssh/connect'
 import { CwdFollower } from './ssh/cwdFollow'
+import { TunnelManager } from './ssh/tunnels'
 import type { KnownHostsStore } from './store/knownHosts'
 import type { SessionStore } from './store/sessionStore'
 
@@ -41,6 +43,8 @@ export interface TerminalDeps {
   sendMonitor: (tabId: string, snapshot: MonitorSnapshot) => void
   /** Working directory of a tab's remote shell, for the SFTP panel to follow `cd`. */
   sendCwd: (tabId: string, dir: string) => void
+  /** Tunnels of a tab as they are now; an empty list once its connection is gone. */
+  sendTunnels: (tabId: string, tunnels: TunnelStatus[]) => void
   onSshClosed: (tabId: string) => void
 }
 
@@ -65,6 +69,8 @@ export class TerminalService {
   private clients = new Map<string, Client>()
   private monitors = new Map<string, RemoteMonitor>()
   private detailTabs = new Set<string>()
+  /** Port forwardings of connected tabs that were opened from a saved session. */
+  private tunnels = new Map<string, { sessionId: string; manager: TunnelManager }>()
   private generation = new Map<string, number>()
   /** Aborts for SSH attempts still connecting (host-key / password prompts may be open). */
   private connecting = new Map<string, () => void>()
@@ -90,6 +96,26 @@ export class TerminalService {
 
   clientFor(tabId: string): Client | undefined {
     return this.clients.get(tabId)
+  }
+
+  /** Starts or stops one tunnel of a tab until it is closed; the saved session keeps its setting. */
+  setTunnel(tabId: string, tunnelId: string, on: boolean): void {
+    this.tunnels.get(tabId)?.manager.setEnabled(tunnelId, on)
+  }
+
+  /** A session was saved: its open tabs get the tunnels as they are now, without reconnecting. */
+  syncTunnels(sessionId: string): void {
+    const session = this.deps.sessions.get(sessionId)
+    if (!session) return
+    for (const { sessionId: owner, manager } of this.tunnels.values()) if (owner === sessionId) manager.apply(session.tunnels)
+  }
+
+  private dropTunnels(tabId: string): void {
+    const held = this.tunnels.get(tabId)
+    if (!held) return
+    held.manager.dispose()
+    this.tunnels.delete(tabId)
+    this.deps.sendTunnels(tabId, [])
   }
 
   httpEnvironmentFor(tabId: string): HttpEnvironment | undefined {
@@ -255,7 +281,7 @@ export class TerminalService {
         client.end()
         return
       }
-      this.attachSsh(tabId, gen, client, stream, endpoint, session?.startupCommand ?? '', session?.monitoring ?? true, session?.sftp ?? true)
+      this.attachSsh(tabId, gen, client, stream, endpoint, session?.startupCommand ?? '', session?.monitoring ?? true, session?.sftp ?? true, session)
     } catch (err) {
       if (this.isCurrent(tabId, gen)) this.connecting.delete(tabId)
       if (this.generation.get(tabId) !== gen) return
@@ -275,7 +301,8 @@ export class TerminalService {
     endpoint: string,
     startupCommand: string,
     monitoring: boolean,
-    sftp: boolean
+    sftp: boolean,
+    session: { id: string; tunnels: TunnelConfig[] } | undefined
   ): void {
     const settings = this.deps.settings()
     let monitor: RemoteMonitor | null = null
@@ -286,15 +313,24 @@ export class TerminalService {
     }
     const follower = sftp ? new CwdFollower(client, (dir) => this.isCurrent(tabId, gen) && this.deps.sendCwd(tabId, dir)) : null
     follower?.start()
+    let tunnels: TunnelManager | null = null
+    if (session) {
+      tunnels = new TunnelManager(client, (list) => this.isCurrent(tabId, gen) && this.deps.sendTunnels(tabId, list))
+      this.tunnels.set(tabId, { sessionId: session.id, manager: tunnels })
+      tunnels.apply(session.tunnels)
+    }
     let finished = false
     const finish = (message: string): void => {
       monitor?.stop()
       follower?.stop()
+      // Local listeners must not outlive the connection, whoever replaced this tab's shell since.
+      tunnels?.dispose()
       if (finished || this.generation.get(tabId) !== gen) return
       finished = true
       this.backends.delete(tabId)
       this.clients.delete(tabId)
       this.monitors.delete(tabId)
+      this.dropTunnels(tabId)
       this.deps.onSshClosed(tabId)
       this.status({ tabId, status: 'closed', message, endpoint })
     }
@@ -318,6 +354,7 @@ export class TerminalService {
         monitor?.stop()
         follower?.stop()
         this.monitors.delete(tabId)
+        this.dropTunnels(tabId)
         this.deps.onSshClosed(tabId)
         client.end()
       }
